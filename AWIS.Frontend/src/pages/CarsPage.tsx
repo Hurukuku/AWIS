@@ -6,17 +6,23 @@ import type { Car } from "../models/Car";
 import CarCard from "../components/CarCard";
 import Loading from "../components/Loading";
 import { useCarUiStore } from "../store/useCarUiStore";
+import { useAuthStore } from "../store/useAuthStore";
 
 export default function CarsPage() {
   const [cars, setCars] = useState<Car[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const user = useAuthStore((state) => state.user);
+
   const searchTerm = useCarUiStore((state) => state.searchTerm);
   const setSearchTerm = useCarUiStore((state) => state.setSearchTerm);
   const showFavoritesOnly = useCarUiStore((state) => state.showFavoritesOnly);
   const setShowFavoritesOnly = useCarUiStore((state) => state.setShowFavoritesOnly);
-  const favoriteCarIds = useCarUiStore((state) => state.favoriteCarIds);
+  const favoriteCarIdsByUser = useCarUiStore((state) => state.favoriteCarIdsByUser);
+  const favoriteCarIds = user
+    ? favoriteCarIdsByUser[user.id] ?? []
+    : [];
   const removeFavorite = useCarUiStore((state) => state.removeFavorite);
 
   useEffect(() => {
@@ -61,7 +67,9 @@ const handleDelete = async (id: string) => {
 
   try {
     await deleteCar(id);
-    removeFavorite(id);
+    if (user) {
+      removeFavorite(user.id, id);
+    }
     setCars((currentCars) => currentCars.filter((car) => car.id !== id));
   } catch (err: any) {
     alert("Błąd podczas usuwania samochodu: " + (err.message || "Nieznany błąd"));

@@ -7,6 +7,7 @@ import NotFoundPage from "./NotFoundPage";
 import Loading from "../components/Loading";
 import { formatDateForDisplay } from "../utils/dateUtils";
 import { useCarUiStore } from "../store/useCarUiStore";
+import { useAuthStore } from "../store/useAuthStore";
 import starIcon from "../assets/Star.svg";
 import starEmptyIcon from "../assets/StarEmpty.svg";
 
@@ -14,11 +15,19 @@ export default function CarDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  const user = useAuthStore((state) => state.user);
+  const isAdmin = user?.roles.includes("Admin") ?? false;
+
   const [car, setCar] = useState<Car | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const favoriteCarIds = useCarUiStore((state) => state.favoriteCarIds);
+  const favoriteCarIdsByUser = useCarUiStore(
+    (state) => state.favoriteCarIdsByUser,
+  );
+  const favoriteCarIds = user
+    ? favoriteCarIdsByUser[user.id] ?? []
+    : [];
   const toggleFavorite = useCarUiStore((state) => state.toggleFavorite);
   const removeFavorite = useCarUiStore((state) => state.removeFavorite);
 
@@ -65,7 +74,9 @@ export default function CarDetailsPage() {
 
     try {
       await deleteCar(id);
-      removeFavorite(id);
+      if (user) {
+        removeFavorite(user.id, id);
+      }
       navigate("/cars");
     } catch (err: any) {
       alert("Błąd podczas usuwania: " + (err.message || "Nieznany błąd"));
@@ -96,7 +107,11 @@ export default function CarDetailsPage() {
             </h1>
             <button
               type="button"
-              onClick={() => toggleFavorite(car.id)}
+              onClick={() => {
+                if (user) {
+                  toggleFavorite(user.id, car.id);
+                }
+              }}
               className="p-1 hover:scale-110 transition cursor-pointer"
               title={isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
               aria-label={isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
@@ -154,13 +169,15 @@ export default function CarDetailsPage() {
           >
             Edytuj
           </Link>
-          <button
-            type="button"
-            onClick={handleDelete}
-            className="rounded-md border border-red-500 px-4 py-2 text-white hover:bg-red-600 cursor-pointer"
-          >
-            Usuń
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleDelete}
+              className="rounded-md border border-red-500 px-4 py-2 text-white hover:bg-red-600 cursor-pointer"
+            >
+              Usuń
+            </button>
+          )}
         </div>
       </div>
     </div>

@@ -1,10 +1,12 @@
 using AWIS.Application.Cars;
 using AWIS.Domain;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AWIS.API.Controllers;
 
+[Authorize]
 public class CarsController : BaseApiController
 {
     private readonly ISender _sender;
@@ -61,6 +63,7 @@ public class CarsController : BaseApiController
         return NoContent();
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteCar(Guid id)
     {

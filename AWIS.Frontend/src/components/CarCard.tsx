@@ -1,6 +1,7 @@
 import { bodyType, type Car } from "../models/Car";
 import { Link } from "react-router";
 import { useCarUiStore } from "../store/useCarUiStore";
+import { useAuthStore } from "../store/useAuthStore";
 import starIcon from "../assets/Star.svg";
 import starEmptyIcon from "../assets/StarEmpty.svg";
 import { getYearFromDate } from "../utils/dateUtils";
@@ -11,9 +12,20 @@ interface CarCardProps {
 }
 
 export default function CarCard({ car, onDelete }: CarCardProps) {
-  const isFavorite = useCarUiStore((state) =>
-    state.favoriteCarIds.includes(car.id),
+  const user = useAuthStore((state) => state.user);
+  const isAdmin = user?.roles.includes("Admin") ?? false;
+
+  // 1. Zustand zwraca istniejący obiekt ze store.
+  const favoriteCarIdsByUser = useCarUiStore(
+    (state) => state.favoriteCarIdsByUser,
   );
+
+  // 2. Dopiero zwykły kod JS wybiera tablicę użytkownika.
+  const favoriteCarIds = user
+    ? favoriteCarIdsByUser[user.id] ?? []
+    : [];
+
+  const isFavorite = favoriteCarIds.includes(car.id);
 
   const toggleFavorite = useCarUiStore((state) => state.toggleFavorite);
 
@@ -28,7 +40,11 @@ export default function CarCard({ car, onDelete }: CarCardProps) {
           </div>
           <button
             type="button"
-            onClick={() => toggleFavorite(car.id)}
+            onClick={() => {
+              if (user) {
+                toggleFavorite(user.id, car.id);
+              }
+            }}
             className={`favorite-button ${isFavorite ? "active-favorite" : ""} p-1 hover:scale-110 transition cursor-pointer`}
             title={isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
             aria-label={isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
@@ -56,13 +72,15 @@ export default function CarCard({ car, onDelete }: CarCardProps) {
           >
             Edytuj
           </Link>
-          <button
-            type="button"
-            onClick={() => onDelete?.(car.id)}
-            className="rounded-md border flex-1 border-red-500 p-2 text-center text-white hover:bg-red-600 cursor-pointer"
-          >
-            Usuń
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => onDelete?.(car.id)}
+              className="rounded-md border flex-1 border-red-500 p-2 text-center text-white hover:bg-red-600 cursor-pointer"
+            >
+              Usuń
+            </button>
+          )}
         </div>
     </div>
   );

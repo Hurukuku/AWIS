@@ -1,153 +1,223 @@
-import axios from 'axios';
+import axios from "axios";
 
-import type {
-  Car,
-  NewCar,
-} from '../models/Car';
+import type { Car } from "../models/Car";
+import type { CarFormValues } from "../models/CarFormValues";
+import type { CarPhoto } from "../models/CarPhoto";
+import type { Feature } from "../models/Feature";
 
-import {
-  apiClient,
-} from '../api/apiClient';
+import { apiClient } from "../api/apiClient";
 
-function createServiceError(
-  error: unknown,
-  message: string,
-): Error {
+// =========================================================
+// POMOCNICZA OBSŁUGA BŁĘDÓW I NORMALIZACJA
+// =========================================================
+
+function createServiceError(error: unknown, defaultMessage: string): Error {
   if (axios.isAxiosError(error)) {
     if (error.response) {
-      return new Error(
-        `${message} Status HTTP: ${error.response.status}.`,
-        {
-          cause: error,
-        },
-      );
+      return new Error(`${defaultMessage} Status: ${error.response.status}.`, {
+        cause: error,
+      });
     }
 
     if (error.request) {
-      return new Error(
-        `${message} Brak odpowiedzi z serwera.`,
-        {
-          cause: error,
-        },
-      );
+      return new Error("Brak odpowiedzi z serwera.", {
+        cause: error,
+      });
     }
 
-    return new Error(
-      `${message} ${error.message}`,
-      {
-        cause: error,
-      },
-    );
+    return new Error(error.message, {
+      cause: error,
+    });
   }
 
-  return new Error(
-    message,
-    {
+  if (error instanceof Error) {
+    return new Error(error.message, {
       cause: error,
-    },
-  );
+    });
+  }
+
+  return new Error(defaultMessage);
 }
 
-export async function getCars(
-  signal?: AbortSignal,
-): Promise<Car[]> {
+function normalizeFeatureIds(
+  featureIds: string[] | string | boolean | undefined,
+): string[] {
+  if (Array.isArray(featureIds)) {
+    return featureIds;
+  }
+
+  if (typeof featureIds === "string") {
+    return [featureIds];
+  }
+
+  return [];
+}
+
+// =========================================================
+// GET /api/cars
+// =========================================================
+
+export async function getCars(signal?: AbortSignal): Promise<Car[]> {
   try {
-    const response = await apiClient.get<Car[]>(
-      '/cars',
-      {
-        signal,
-      },
-    );
+    const response = await apiClient.get<Car[]>("/cars", {
+      signal,
+    });
 
     return response.data;
-  }
-  catch (error) {
+  } catch (error) {
     if (axios.isCancel(error)) {
       throw error;
     }
 
-    throw createServiceError(
-      error,
-      'Nie udalo sie pobrac samochodow.',
-    );
+    throw createServiceError(error, "Nie udało się pobrać samochodów.");
   }
 }
+
+// =========================================================
+// GET /api/cars/{id}
+// =========================================================
 
 export async function getCarById(
   id: string,
   signal?: AbortSignal,
 ): Promise<Car> {
   try {
-    const response = await apiClient.get<Car>(
-      `/cars/${id}`,
-      {
-        signal,
-      },
-    );
+    const response = await apiClient.get<Car>(`/cars/${id}`, {
+      signal,
+    });
 
     return response.data;
-  }
-  catch (error) {
+  } catch (error) {
     if (axios.isCancel(error)) {
       throw error;
     }
 
-    throw createServiceError(
-      error,
-      'Nie udalo sie pobrac samochodu.',
-    );
+    throw createServiceError(error, "Nie udało się pobrać samochodu.");
   }
 }
 
-export async function createCar(
-  car: NewCar,
-): Promise<Car> {
+// =========================================================
+// GET /api/features
+// =========================================================
+
+export async function getFeatures(signal?: AbortSignal): Promise<Feature[]> {
   try {
-    const response = await apiClient.post<Car>(
-      '/cars',
-      car,
-    );
+    const response = await apiClient.get<Feature[]>("/features", {
+      signal,
+    });
 
     return response.data;
-  }
-  catch (error) {
-    throw createServiceError(
-      error,
-      'Nie udalo sie dodac samochodu.',
-    );
+  } catch (error) {
+    if (axios.isCancel(error)) {
+      throw error;
+    }
+
+    throw createServiceError(error, "Nie udało się pobrać wyposażenia.");
   }
 }
+
+// =========================================================
+// POST /api/cars
+// =========================================================
+
+export async function createCar(values: CarFormValues): Promise<Car> {
+  try {
+    const { featureIds, ...carData } = values;
+
+    const response = await apiClient.post<Car>("/cars", carData);
+    const createdCar = response.data;
+
+    await updateCarFeatures(createdCar.id, normalizeFeatureIds(featureIds));
+
+    return await getCarById(createdCar.id);
+  } catch (error) {
+    throw createServiceError(error, "Nie udało się utworzyć samochodu.");
+  }
+}
+
+// =========================================================
+// PUT /api/cars/{id}
+// =========================================================
 
 export async function updateCar(
   id: string,
-  car: NewCar,
+  values: CarFormValues,
 ): Promise<void> {
   try {
-    await apiClient.put(
-      `/cars/${id}`,
-      car,
-    );
-  }
-  catch (error) {
-    throw createServiceError(
-      error,
-      'Nie udalo sie zaktualizowac samochodu.',
-    );
+    const { featureIds, ...carData } = values;
+
+    await apiClient.put(`/cars/${id}`, carData);
+    await updateCarFeatures(id, normalizeFeatureIds(featureIds));
+  } catch (error) {
+    throw createServiceError(error, "Nie udało się zaktualizować samochodu.");
   }
 }
 
-export async function deleteCar(
-  id: string,
+// =========================================================
+// DELETE /api/cars/{id}
+// =========================================================
+
+export async function deleteCar(id: string): Promise<void> {
+  try {
+    await apiClient.delete(`/cars/${id}`);
+  } catch (error) {
+    throw createServiceError(error, "Nie udało się usunąć samochodu.");
+  }
+}
+
+// =========================================================
+// PUT /api/cars/{id}/features
+// =========================================================
+
+export async function updateCarFeatures(
+  carId: string,
+  featureIds: string[],
 ): Promise<void> {
   try {
-    await apiClient.delete(
-      `/cars/${id}`,
-    );
+    await apiClient.put(`/cars/${carId}/features`, {
+      featureIds: normalizeFeatureIds(featureIds),
+    });
+  } catch (error) {
+    throw createServiceError(error, "Nie udało się zaktualizować wyposażenia.");
   }
-  catch (error) {
-    throw createServiceError(
-      error,
-      'Nie udalo sie usunac samochodu.',
+}
+
+// =========================================================
+// POST /api/cars/{id}/photos
+// =========================================================
+
+export async function uploadCarPhoto(
+  carId: string,
+  file: File,
+): Promise<CarPhoto> {
+  try {
+    const formData = new FormData();
+
+    // Klucz "file" odpowiada parametrowi IFormFile file w backendzie.
+    formData.append("file", file);
+
+    const response = await apiClient.post<CarPhoto>(
+      `/cars/${carId}/photos`,
+      formData,
     );
+
+    return response.data;
+  } catch (error) {
+    throw createServiceError(error, "Nie udało się wysłać zdjęcia.");
+  }
+}
+
+// =========================================================
+// DELETE /api/cars/{id}/photos/{photoId}
+// =========================================================
+
+export async function deleteCarPhoto(
+  carId: string,
+  photoId: string,
+): Promise<void> {
+  try {
+    await apiClient.delete(`/cars/${carId}/photos/${photoId}`);
+  } catch (error) {
+    throw createServiceError(error, "Nie udało się usunąć zdjęcia.");
   }
 }

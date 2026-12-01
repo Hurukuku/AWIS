@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { NavLink, Link, useNavigate } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCarUiStore } from "../store/useCarUiStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { getCars } from "../services/carService";
-import type { Car } from "../models/Car";
+import { queryKeys } from "../queries/queryKeys";
 import { getYearFromDate } from "../utils/dateUtils";
 
 export default function Navbar() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -26,31 +28,16 @@ export default function Navbar() {
 
   const setShowFavoritesOnly = useCarUiStore((state) => state.setShowFavoritesOnly);
   const removeFavorite = useCarUiStore((state) => state.removeFavorite);
-  const [allCars, setAllCars] = useState<Car[]>([]);
   const [isHovered, setIsHovered] = useState<boolean>(false);
-  const [loadingCars, setLoadingCars] = useState<boolean>(false);
 
-  const fetchCars = async () => {
-    if (!user) return;
-    try {
-      setLoadingCars(true);
-      const data = await getCars();
-      setAllCars(data);
-    } catch {
-    } finally {
-      setLoadingCars(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!user) {
-      setAllCars([]);
-      return;
-    }
-    fetchCars();
-  }, [user, favoriteCount]);
+  const { data: allCars = [], isPending: loadingCars } = useQuery({
+    queryKey: queryKeys.cars,
+    queryFn: ({ signal }) => getCars(signal),
+    enabled: Boolean(user),
+  });
 
   function handleLogout() {
+    queryClient.clear();
     logout();
     navigate("/login");
   }
@@ -118,12 +105,7 @@ export default function Navbar() {
             <>
               <div
                 className="relative"
-                onMouseEnter={() => {
-                  setIsHovered(true);
-                  if (allCars.length === 0) {
-                    fetchCars();
-                  }
-                }}
+                onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
               >
                 <Link

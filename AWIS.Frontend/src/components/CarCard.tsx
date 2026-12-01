@@ -1,5 +1,5 @@
-import { bodyType, type Car } from "../models/Car";
 import { Link } from "react-router";
+import { bodyTypeNames, type Car } from "../models/Car";
 import { useCarUiStore } from "../store/useCarUiStore";
 import { useAuthStore } from "../store/useAuthStore";
 import starIcon from "../assets/Star.svg";
@@ -15,29 +15,48 @@ export default function CarCard({ car, onDelete }: CarCardProps) {
   const user = useAuthStore((state) => state.user);
   const isAdmin = user?.roles.includes("Admin") ?? false;
 
-  // 1. Zustand zwraca istniejący obiekt ze store.
   const favoriteCarIdsByUser = useCarUiStore(
     (state) => state.favoriteCarIdsByUser,
   );
 
-  // 2. Dopiero zwykły kod JS wybiera tablicę użytkownika.
   const favoriteCarIds = user
-    ? favoriteCarIdsByUser[user.id] ?? []
+    ? (favoriteCarIdsByUser[user.id] ?? [])
     : [];
 
   const isFavorite = favoriteCarIds.includes(car.id);
-
   const toggleFavorite = useCarUiStore((state) => state.toggleFavorite);
 
+  const mainPhoto =
+    car.photos?.find((photo) => photo.isMain) ?? car.photos?.[0];
+  const year = getYearFromDate(car.productionDate);
+
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-gray-500 bg-neutral-800 p-4 shadow-md w-full">
-        <h3 className="text-lg px-2 flex flex-row font-bold w-full justify-between items-center">
-          <div>
-            {car.brand} {car.model}
-            <span className="text-xs p-2 text-gray-400">
-              ({getYearFromDate(car.productionDate)})
-            </span>
-          </div>
+    <div className="card h-100 shadow-sm">
+      {mainPhoto ? (
+        <img
+          src={mainPhoto.url}
+          alt={`${car.brand} ${car.model}`}
+          className="card-img-top"
+          style={{ height: "180px", objectFit: "cover" }}
+        />
+      ) : (
+        <div
+          className="card-img-top d-flex align-items-center justify-content-center bg-body-tertiary text-body-secondary border-bottom"
+          style={{ height: "180px" }}
+        >
+          Brak zdjęcia
+        </div>
+      )}
+
+      <div className="card-body d-flex flex-column">
+        <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <h3 className="card-title h5 mb-0">
+            {car.brand} {car.model}{" "}
+            {year && (
+              <small className="text-body-secondary fs-6">({year})</small>
+            )}
+          </h3>
+
           <button
             type="button"
             onClick={() => {
@@ -45,30 +64,34 @@ export default function CarCard({ car, onDelete }: CarCardProps) {
                 toggleFavorite(user.id, car.id);
               }
             }}
-            className={`favorite-button ${isFavorite ? "active-favorite" : ""} p-1 hover:scale-110 transition cursor-pointer`}
+            className={`btn btn-sm p-1 border-0 favorite-button ${isFavorite ? "active-favorite" : ""}`}
             title={isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
-            aria-label={isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
+            aria-label={
+              isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"
+            }
           >
             <img
               src={isFavorite ? starIcon : starEmptyIcon}
               alt={isFavorite ? "Ulubione" : "Dodaj do ulubionych"}
-              className="w-5 h-5 invert"
+              style={{ width: "20px", height: "20px", filter: "invert(1)" }}
             />
           </button>
-        </h3>
-        <p className="text-sm w-full text-left px-2 text-gray-400">
-          {bodyType[car.bodyType] ?? car.bodyType}
+        </div>
+
+        <p className="card-text text-body-secondary mb-3">
+          {bodyTypeNames[car.bodyType] ?? car.bodyType}
         </p>
-        <div className="flex flex-row gap-2 w-full text-sm mt-2">
+
+        <div className="d-flex gap-2 mt-auto">
           <Link
             to={`/cars/${car.id}`}
-            className="rounded-md border flex-1 border-blue-500 p-2 text-center text-white hover:bg-blue-600"
+            className="btn btn-outline-primary btn-sm flex-fill"
           >
             Szczegóły
           </Link>
           <Link
             to={`/cars/${car.id}/edit`}
-            className="rounded-md border flex-1 border-yellow-500 p-2 text-center text-white hover:bg-yellow-600"
+            className="btn btn-outline-warning btn-sm flex-fill"
           >
             Edytuj
           </Link>
@@ -76,12 +99,13 @@ export default function CarCard({ car, onDelete }: CarCardProps) {
             <button
               type="button"
               onClick={() => onDelete?.(car.id)}
-              className="rounded-md border flex-1 border-red-500 p-2 text-center text-white hover:bg-red-600 cursor-pointer"
+              className="btn btn-outline-danger btn-sm flex-fill"
             >
               Usuń
             </button>
           )}
         </div>
+      </div>
     </div>
   );
 }

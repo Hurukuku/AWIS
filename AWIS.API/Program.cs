@@ -93,8 +93,6 @@ var app = builder.Build();
 
 app.UseMiddleware<ApiExceptionMiddleware>();
 
-app.UseCors("CorsPolicy");
-
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -108,6 +106,7 @@ using (var scope = app.Services.CreateScope())
         var context = services.GetRequiredService<DataContext>();
         await context.Database.MigrateAsync();
         await Seed.SeedData(context);
+        await FeatureSeed.SeedAsync(context);
 
         var userManager = services.GetRequiredService<
             UserManager<AppUser>>();
@@ -127,6 +126,9 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+app.UseCors("CorsPolicy");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
